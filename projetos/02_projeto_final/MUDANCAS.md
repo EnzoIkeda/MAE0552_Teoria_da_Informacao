@@ -41,3 +41,29 @@ máquina, com os mesmos dados e a mesma semente. As mudanças abaixo estão no c
 * Draft e ouro complementares: parte do aumento é automática quando as variáveis são independentes (A.5, 4.3).
 * Ligas sem dados de tempo (~10% das partidas) declaradas no capítulo B e nas limitações.
 * GBM com 33 árvores não prova falta de estrutura (4.4); Zeri → Udyr (2.3); "logística esparsa" → penalização L2 (4.1).
+
+## Revisão da Parte 7 (dezembro)
+
+Rodada com os CSVs do Oracle's Elixir de 2014 a 2026. Antes das mudanças, o código antigo reproduziu os CSVs salvos.
+
+1. **Ligas do Elo.** A lista fixa deixava de fora os nomes antigos (NA LCS, EU LCS, LMS, OGN), as ligas menores com vaga
+   no Mundial (TCL, LCL, LCO, LLA etc.) e torneios como First Stand e MSC. Agora entram os torneios internacionais e a
+   liga de origem de todo time que disputou um deles (35 no total). Com isso a DetonatioN FocusMe e a GAM saem do topo
+   de 2022 e a T1 aparece como 2ª força, não 4ª.
+2. **Renomeações.** SK Telecom T1 e T1 (e Samsung Galaxy, KSV e Gen.G) eram times diferentes. O `teamid` do Oracle's
+   Elixir não resolve, porque também muda com o nome. Times sem nome (um jogo da VCS 2021) eram somados num único
+   "time vazio" e agora ficam fora. As médias por liga passam a ser somadas em ordem fixa, então duas execuções dão
+   exatamente o mesmo resultado.
+3. **Validação do Elo.** O Elo guarda a chance de cada jogo antes de atualizar. K e a retenção são escolhidos pela
+   log-loss das melhores de cinco de 2016-2021 (K = 15, retenção 0,95) e avaliados em 2022-2025: 0,091 bit por jogo e
+   inclinação de calibração 0,89 ± 0,08. A log-loss por jogo prefere K = 32, mas aí a chance da série sai confiante demais
+   (inclinação ≈ 0,7). K = 20 e retenção 0,75 eram escolhas fixas sem justificativa.
+4. **Sensibilidade e incerteza.** Surpresas recalculadas em todas as configurações com até 3 bits a mais de log-loss
+   (verossimilhança de pelo menos 1/8 da melhor). Cada campanha ganhou a surpresa esperada ± dp e a chance, sob o modelo,
+   de uma surpresa pelo menos igual.
+5. **Resultados que mudaram.** Campanha de 2024: 5,9 → 4,5 bits (1 em 61 → 1 em 22, faixa de 4,1 a 4,7). Final de 2022:
+   1,7 → 2,0 bits. Campanha de 2023: 3,7 → 2,4 bits (abaixo do esperado). A semifinal de 2024 contra a Gen.G continua a
+   série mais surpreendente (2,3 bits).
+6. **Texto.** A soma das surpresas vem da regra da cadeia (não precisa de independência). Numa série isolada, surpresa
+   acima de H(P) equivale a vitória do azarão. "Ano em que era favorita" (2022) e "é isso que a fazia azarão" (2024) foram
+   corrigidos. A legenda das campanhas diz que a fase suíça fica fora, e há um item sobre o viés de escolher o caso.

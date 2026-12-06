@@ -123,6 +123,10 @@ SP7 = L("parte7_surpresa_series.csv")
 CA7 = L("parte7_campanhas.csv").set_index("ano")
 RK7 = L("parte7_elo_pre_mundial.csv")
 VR7 = L("parte7_volcano_resumo.csv")
+VAL7 = L("parte7_validacao_elo.csv")
+AJ7 = L("parte7_elo_ajuste.csv")
+SEN7 = L("parte7_sensibilidade.csv")
+LG7 = L("parte7_ligas_elo.csv").liga
 
 HV = P1.loc[25, "H_V"]
 cl = lambda k: CLF.loc[k]
@@ -169,6 +173,20 @@ S7m = SP7[SP7.momento == "antes do Mundial"].set_index(["ano", "fase"])
 s7 = lambda ano, fase: S7[(S7.ano == ano) & (S7.fase == fase)].iloc[0]
 rk_t1 = RK7[RK7.time == "T1"].set_index("ano")
 vr = lambda ano, time: VR7[(VR7.ano == ano) & (VR7.time == time)].iloc[0]
+K7, R7 = AJ7[AJ7.escolhido].K.iloc[0], AJ7[AJ7.escolhido].retencao.iloc[0]
+TOL7 = 3   # TOLERANCIA_BITS de parte7_t1.py
+COMPAT7 = ", ".join(f"K = {nf(k,0)} e retenção {nf(r,2)}" for k, r in zip(AJ7[AJ7.compativel].K, AJ7[AJ7.compativel].retencao))
+SC7 = SEN7[SEN7.compativel]
+
+
+def faixa7(ano, fase):
+    x = SC7[(SC7.ano == ano) & (SC7.fase == fase)].surpresa_bits
+    return f"{nf(x.min(),2)} a {nf(x.max(),2)}"
+
+
+def faixa7c(ano):
+    x = SC7[SC7.ano == ano].groupby(["K", "retencao"]).surpresa_bits.sum()
+    return f"{nf(x.min(),1)} a {nf(x.max(),1)}"
 
 
 # --------------------------------------------------------------------------- #
@@ -268,8 +286,8 @@ def capa():
         f"({nf(s6('ouro').loc['bot','I_dado_outras'],3)} bit), seguido de meio e top.",
         f"<b>A T1 em bits:</b> com a força de cada time medida antes de cada série, a campanha campeã de 2024 "
         f"acumulou {nf(c7.surpresa_total_bits,1)} bits de surpresa (uma chance de 1 em "
-        f"{nf(1/c7.p_do_que_aconteceu,0)}), a maior entre 2022 e 2025; a final perdida em 2022, como favorita, "
-        f"valeu {nf(s7(2022,'final').surpresa_bits,1)} bits.",
+        f"{nf(1/c7.p_do_que_aconteceu,0)}), a maior entre 2022 e 2025. A final perdida em 2022, como favorita, "
+        f"valeu {nf(s7(2022,'final').surpresa_bits,1)} bits. O Elo usado foi escolhido e validado pela log-loss em bits.",
         "<b>Regra de leitura:</b> bits medem quanto prever melhora, não a importância causal de algo para o jogo.",
     ])
     return f"""
@@ -485,7 +503,7 @@ def cap_B():
         ["4", "partidas com os 10 campeões conhecidos", "103.132", "25% para ajuste de regularização; 77.349 na validação cruzada"],
         ["5", "min 15 e todos os first*", "89.501", "H(V) = 0,997 bit"],
         ["6", "5 lanes completas até o min 15", "92.747", "tempo: amostra comum do min 25"],
-        ["7", "jogos de 2014 a 2025 das principais ligas, MSI e Mundial", "—", "Elo antes de cada série; séries da T1 no Mundial de 2022 a 2025"]],
+        ["7", f"jogos de 2014 a 2025 de {nf(len(LG7),0)} ligas e torneios internacionais", nf(VAL7.jogos.sum(),0) + " (2016-2025)", "Elo antes de cada jogo e série. Validação em todas as md5, séries da T1 no Mundial de 2022 a 2025"]],
         "Tabela B.1 — Amostras usadas em cada parte.")
     return f"""<section class="quebra" id="B"><h1>B. Dados e definições</h1>
 <p>Os dados vêm do <b>Oracle's Elixir</b>: 13 arquivos CSV (2014 a 2026) com 1.237.584 linhas. Cada partida tem 10 linhas de
@@ -834,63 +852,86 @@ def parte7():
     for _, r in S7.iterrows():
         pm = S7m.loc[(r.ano, r.fase)] if (r.ano, r.fase) in S7m.index else None
         linhas.append([str(r.ano), r.fase, r.rival, r.placar, "—" if pm is None else pc(pm.p_serie_T1, 0), pc(r.p_serie_T1, 0),
-                       "venceu" if r.T1_venceu else "<b>perdeu</b>", nf(r.surpresa_bits, 2), nf(r.entropia_bits, 2)])
-    t71 = tab(["Ano", "Fase", "Rival", "Placar (T1)", "P(T1 vence) antes do Mundial", "P(T1 vence) antes da série", "T1",
-               "Surpresa [bits]", "Surpresa média esperada H(P) [bits]"], linhas,
-              "Tabela 7.1 — Séries eliminatórias (melhor de cinco) da T1. P vem do Elo contínuo com jogos anteriores ao corte. Surpresa = −log₂ P(resultado observado), usando P antes da série.", "pequena")
-    lc = [[str(a), nf(r.series, 0), nf(r.surpresa_total_bits, 2), nf(r.entropia_total_bits, 2), f"1 em {nf(1/r.p_do_que_aconteceu,0)}",
-           "campeã" if r.campea else "vice"] for a, r in CA7.iterrows()]
-    t72 = tab(["Ano", "Séries no Mundial", "Surpresa da campanha [bits]", "Surpresa média esperada [bits]",
-               "Chance do que aconteceu", "Resultado"], lc,
-              "Tabela 7.2 — Campanhas da T1 no Mundial (play-in e mata-mata; a seletiva de 2024 fica fora). Surpresas de séries independentes se somam, porque probabilidades se multiplicam.")
+                       "venceu" if r.T1_venceu else "<b>perdeu</b>", nf(r.surpresa_bits, 2), nf(r.entropia_bits, 2),
+                       "—" if r.fase.startswith("seletiva") else faixa7(r.ano, r.fase)])
+    t72 = tab(["Ano", "Fase", "Rival", "Placar (T1)", "P(T1 vence) antes do Mundial", "P(T1 vence) antes da série", "T1",
+               "Surpresa [bits]", "Surpresa média esperada H(P) [bits]", "Surpresa nas configurações compatíveis [bits]"], linhas,
+              "Tabela 7.3 — Séries eliminatórias (melhor de cinco) da T1. P vem do Elo com os jogos anteriores ao corte. Surpresa = −log₂ P(resultado observado), usando P antes da série. A última coluna mostra a faixa da surpresa nas configurações de K e retenção compatíveis com os dados (Tabela 7.1).", "pequena")
+    lc = [[str(a), nf(r.series, 0), nf(r.surpresa_total_bits, 2), faixa7c(a), f"{nf(r.entropia_total_bits, 2)} ± {nf(r.dp_bits, 2)}",
+           f"1 em {nf(1/r.p_do_que_aconteceu,0)}", nf(r.p_valor_modelo, 2), "campeã" if r.campea else "vice"] for a, r in CA7.iterrows()]
+    t73 = tab(["Ano", "Séries", "Surpresa da campanha [bits]", "Nas configurações compatíveis [bits]",
+               "Surpresa esperada ± dp [bits]", "Chance do que aconteceu", "P(surpresa ≥ observada)", "Resultado"], lc,
+              "Tabela 7.4 — Campanhas da T1 no Mundial: séries de melhor de cinco do play-in e do mata-mata. A fase suíça (melhor de um e de três) e a seletiva de 2024 ficam fora, e 2025 tem uma série a mais (play-in). A penúltima coluna é a chance, se o mundo seguisse o Elo, de uma campanha com essas séries ser pelo menos tão surpreendente quanto a observada.")
     rk = [[str(a), f"{nf(r.posicao,0)}º de {nf(r.participantes,0)}", nf(r.elo_pre_mundial, 0),
            ", ".join(RK7[(RK7.ano == a) & (RK7.posicao <= 3)].time)] for a, r in rk_t1.iterrows()]
-    t73 = tab(["Ano", "Posição da T1 no Elo (entre os participantes)", "Elo da T1", "Três primeiros"], rk,
-              "Tabela 7.3 — Força antes do Mundial (Elo contínuo no dia anterior ao primeiro jogo entre ligas diferentes).")
+    t74 = tab(["Ano", "Posição da T1 no Elo (entre os participantes)", "Elo da T1", "Três primeiros"], rk,
+              "Tabela 7.2 — Força antes do Mundial (Elo no dia anterior ao primeiro jogo entre ligas diferentes).")
     vl = [[str(r.ano), r.time, nf(r.d_medio, 2), nf(r.acima_bonferroni, 0), nf(r.abaixo_de_zero, 0)] for _, r in VR7.iterrows()]
-    t74 = tab(["Ano", "Time", "Efeito médio dos 5 titulares (dp)", "Acima da linha de Bonferroni", "Abaixo da média da posição"], vl,
-              "Tabela 7.4 — Resumo do volcano plot: KDA de cada titular na temporada regular da LCK contra os demais jogadores da mesma posição.")
+    t75 = tab(["Ano", "Time", "Efeito médio dos 5 titulares (dp)", "Acima da linha de Bonferroni", "Abaixo da média da posição"], vl,
+              "Tabela 7.5 — Resumo do volcano plot: KDA de cada titular na temporada regular da LCK contra os demais jogadores da mesma posição.")
+    va, vt = VAL7.iloc[0], VAL7.iloc[1]
+    tv = [[r.periodo, nf(r.jogos, 0), nf(r.H_V_bits, 3), nf(r.logloss_jogo_bits, 3), nf(r.I_elo_V_min_bits, 3),
+           nf(r.md5, 0), nf(r.logloss_md5_bits, 3), f"{nf(r.calib_inclinacao, 2)} ± {nf(r.calib_inclinacao_ep, 2)}"]
+          for _, r in VAL7.iterrows()]
+    t71 = tab(["Período", "Jogos", "H(V) [bit]", "Log-loss do Elo por jogo [bit]", "I(Elo; V) ≥ [bit]", "Séries md5",
+               "Log-loss das md5 [bit]", "Inclinação da calibração (ideal = 1)"], tv,
+              f"Tabela 7.1 — Validação do Elo escolhido (K = {nf(K7,0)}, retenção = {nf(R7,2)}). A log-loss é a surpresa média das previsões feitas antes de cada jogo. H(V) − log-loss é um limite inferior para a informação que o Elo carrega sobre o vencedor. Configurações compatíveis com os dados (até {nf(TOL7,0)} bits a mais de log-loss somada nas md5 de 2016-2021): {COMPAT7}.", "pequena")
     f22, s24, f24, f25, sj23 = s7(2022, "final"), s7(2024, "semi"), s7(2024, "final"), s7(2025, "final"), s7(2023, "semi")
     m22 = S7m.loc[(2022, "final")]
     m24s = S7m.loc[(2024, "semi")]
     c22, c23, c24, c25 = CA7.loc[2022], CA7.loc[2023], CA7.loc[2024], CA7.loc[2025]
     v22, v24, g24 = vr(2022, "T1"), vr(2024, "T1"), vr(2024, "Gen.G")
+    kj = AJ7.loc[AJ7.logloss_ajuste.idxmin()]
     return f"""<section class="parte" id="p7"><h1>Parte 7 — A T1 em bits: favorito, azarão e surpresa</h1>
-{box('simples','Em poucas palavras','<p><b>Pergunta:</b> as campanhas da T1 no Mundial foram surpreendentes? Quanto, em bits?</p><p>Entre 2022 e 2025 o mesmo time viveu os dois papéis: em 2022 chegou à final como favorita e perdeu para a DRX, quarta classificada da Coreia, que veio desde a fase de entrada; em 2024 entrou como quarta da Coreia, depois de vencer a KT por 3–2 na seletiva, eliminou a favorita Gen.G na semifinal (3–1) e virou a final contra a Bilibili Gaming (3–2), em Londres. Em 2025 entrou de novo como quarta da Coreia, pelo play-in, e venceu a KT na final (3–2). As Partes 1 a 6 mediram o quanto cada informação reduz a incerteza <i>em média</i>; aqui medimos a surpresa de resultados <i>específicos</i>.</p>')}
+{box('simples','Em poucas palavras','<p><b>Pergunta:</b> as campanhas da T1 no Mundial foram surpreendentes? Quanto, em bits?</p><p>Entre 2022 e 2025 o mesmo time viveu os dois papéis. Em 2022 chegou à final como favorita e perdeu para a DRX, quarta classificada da Coreia, que veio desde a fase de entrada. Em 2024 entrou como quarta da Coreia, depois de vencer a KT por 3–2 na seletiva, eliminou a favorita Gen.G na semifinal (3–1) e virou a final contra a Bilibili Gaming (3–2), em Londres. Em 2025 entrou de novo como quarta da Coreia, pelo play-in, e venceu a KT na final (3–2). As Partes 1 a 6 mediram o quanto cada informação reduz a incerteza <i>em média</i>. Aqui medimos a surpresa de resultados <i>específicos</i>.</p>')}
 <h2>7.1 Medida: a surpresa de um resultado</h2>
 <p>Se um resultado tinha probabilidade P de acontecer, sua <b>surpresa</b> (autoinformação) é −log<sub>2</sub> P bits. Uma série
-que o time tinha 50% de chance de vencer vale 1 bit quando ele vence; uma com 25% vale 2 bits; uma com 12,5%, 3 bits. A
-entropia H(P) da série é a surpresa <i>média</i> que se esperava antes do jogo: quando a surpresa observada fica bem acima
-de H(P), houve zebra.</p>
-{box('exemplo','Exemplo numérico',f'<p>Antes da final de 2022, a T1 tinha {pc(f22.p_serie_T1,0)} de chance de vencer a série. Ela perdeu, um resultado de chance {pc(1-f22.p_serie_T1,0)}: surpresa = −log<sub>2</sub>({nf(1-f22.p_serie_T1,2)}) = <b>{nf(f22.surpresa_bits,2)} bits</b>. A surpresa média esperada era H({nf(f22.p_serie_T1,2)}) = {nf(f22.entropia_bits,2)} bit. Surpresas de eventos independentes se somam: vencer duas séries de 50% vale 1 + 1 = 2 bits, que é −log<sub>2</sub>(0,5 × 0,5).</p>')}
+que o time tinha 50% de chance de vencer vale 1 bit quando ele vence, uma com 25% vale 2 bits e uma com 12,5% vale 3 bits. A
+entropia H(P) da série é a surpresa <i>média</i> que se esperava antes do jogo. Numa única série, a surpresa fica acima de H(P)
+exatamente quando o azarão vence, então H(P) serve como escala. A comparação ganha conteúdo quando se soma uma campanha inteira.</p>
+{box('exemplo','Exemplo numérico',f'<p>Antes da final de 2022, a T1 tinha {pc(f22.p_serie_T1,0)} de chance de vencer a série. Ela perdeu, um resultado de chance {pc(1-f22.p_serie_T1,0)}: surpresa = −log<sub>2</sub>({nf(1-f22.p_serie_T1,2)}) = <b>{nf(f22.surpresa_bits,2)} bits</b>. A surpresa média esperada era H({nf(f22.p_serie_T1,2)}) = {nf(f22.entropia_bits,2)} bit.</p><p>Surpresas se somam pela regra da cadeia: P(vencer A e depois B) = P(A) × P(B | A), então −log<sub>2</sub> P(campanha) = soma das surpresas, desde que cada chance seja calculada com o que se sabia antes daquela série. Vencer duas séries de 50% vale 1 + 1 = 2 bits, que é −log<sub>2</sub>(0,5 × 0,5).</p>')}
 <h2>7.2 Como a força foi medida (sem olhar o futuro)</h2>
-{ul(['<b>Elo cronológico.</b> Cada time tem uma nota; depois de cada jogo, o vencedor ganha pontos proporcionais à surpresa do resultado (K = 20). A chance de vencer um jogo é 1 / (1 + 10<sup>(Elo_rival − Elo_time)/400</sup>). Só entram jogos <b>anteriores</b> ao corte, ao contrário do time-ano das Partes 2 e 4, que usa o ano inteiro.',
-     '<b>Contínuo desde 2014, com as ligas conectadas.</b> Na virada do ano, cada time regride 25% em direção à média da sua liga, e um time novo entra com essa média. Assim a força das ligas, aprendida nos jogos de MSI e Mundial, se acumula entre os anos. Um Elo que recomeça em 1500 todo ano coloca times que dominam ligas fracas acima dos coreanos e chineses (em 2022, a DetonatioN FocusMe, do Japão, apareceria em 2º lugar); o resultado com esse Elo anual está no CSV, como comparação.',
+{ul(['<b>Elo cronológico.</b> Cada time tem uma nota. Depois de cada jogo, o vencedor ganha pontos proporcionais à surpresa do resultado (K pontos por jogo). A chance de vencer um jogo é 1 / (1 + 10<sup>(Elo_rival − Elo_time)/400</sup>). Só entram jogos <b>anteriores</b> ao corte, ao contrário do time-ano das Partes 2 e 4, que usa o ano inteiro.',
+     f'<b>Ligas conectadas.</b> Entram todos os torneios internacionais (Mundial, MSI, First Stand, MSC, EWC e outros) e a liga de origem de todo time que disputou um deles, com os nomes antigos (NA LCS, EU LCS, LMS, OGN) e as ligas menores (TCL, LCL, LCO, LLA etc.). São {nf(len(LG7),0)} ligas e torneios.',
+     '<b>Contínuo desde 2014.</b> Na virada do ano cada time regride em direção à média da sua liga, mantendo uma fração (a retenção) da distância, e um time novo entra com essa média. Times que passam um ano sem jogar também regridem. Assim a força das ligas, aprendida nos jogos internacionais, se acumula entre os anos. A SK Telecom T1 e a T1 são tratadas como o mesmo time (Samsung Galaxy, KSV e Gen.G também).',
      '<b>Chance da série.</b> Com p = chance de vencer um jogo e jogos independentes, a chance de vencer uma melhor de cinco é P = p³ · [1 + 3(1 − p) + 6(1 − p)²].',
      '<b>Dois cortes:</b> antes do Mundial (dia anterior ao primeiro jogo entre ligas diferentes) e antes de cada série (inclui os jogos do próprio Mundial até ali). No Oracle\'s Elixir a liga “WLDs” também traz as seletivas regionais, por isso o início do Mundial é definido pelo primeiro jogo entre ligas diferentes.'])}
-<h2>7.3 Favorito ou azarão?</h2>{t73}
-<p>Pelo Elo, a T1 era a {nf(rk_t1.loc[2022,'posicao'],0)}ª força entre os participantes em 2022, caiu para {nf(rk_t1.loc[2024,'posicao'],0)}ª em
-2024 e voltou ao {nf(rk_t1.loc[2025,'posicao'],0)}º lugar em 2025. A Gen.G foi a mais forte nos quatro anos.</p>
-<h2>7.4 A surpresa de cada série</h2>{t71}
-{fig(res_png('parte7_surpresa_series.png'), 'Figura 7.1 — Surpresa de cada série eliminatória da T1 (barras) e a surpresa média esperada antes da série, H(P) (traços). Azul: a T1 venceu; vermelho: perdeu.')}
-{ul([f'<b>2022, a favorita que perdeu.</b> Antes do Mundial a T1 tinha {pc(m22.p_serie_T1,0)} de chance contra a DRX numa final; na véspera da final, {pc(f22.p_serie_T1,0)}. A derrota custou {nf(f22.surpresa_bits,2)} bits (ou {nf(m22.surpresa_bits,2)} bits pela força de antes do Mundial), contra {nf(f22.entropia_bits,2)} esperados.',
-     f'<b>2024, o azarão que venceu.</b> A semifinal contra a Gen.G é o resultado mais surpreendente de todos: {pc(s24.p_serie_T1,0)} de chance antes da série ({pc(m24s.p_serie_T1,0)} antes do Mundial), {nf(s24.surpresa_bits,2)} bits ({nf(m24s.surpresa_bits,2)} pela força de antes do Mundial). A final contra a BLG ({pc(f24.p_serie_T1,0)}) somou mais {nf(f24.surpresa_bits,2)} bits.',
-     f'<b>2023 também teve zebra.</b> A semifinal contra a JD Gaming ({pc(sj23.p_serie_T1,0)}) valeu {nf(sj23.surpresa_bits,2)} bits; a campanha inteira acumulou {nf(c23.surpresa_total_bits,1)} bits, tanto quanto a de 2022 ({nf(c22.surpresa_total_bits,1)}).',
-     f'<b>2025, azarão só na classificação.</b> A T1 entrou como quarta da Coreia, mas pelo Elo era a {nf(rk_t1.loc[2025,"posicao"],0)}ª força e foi favorita ou quase empatada em todas as séries (final contra a KT: {pc(f25.p_serie_T1,0)}).'])}
-<h2>7.5 A surpresa das campanhas</h2>{t72}
-{ul([f'<b>2024 foi a campanha mais improvável:</b> {nf(c24.surpresa_total_bits,1)} bits, uma chance de 1 em {nf(1/c24.p_do_que_aconteceu,0)}, contra {nf(c24.entropia_total_bits,1)} bits de surpresa média esperada.',
-     f'<b>2025 foi menos surpreendente do que o esperado de séries equilibradas</b> ({nf(c25.surpresa_total_bits,1)} bits observados, {nf(c25.entropia_total_bits,1)} esperados): ganhar quatro séries de ~55 a 65% tinha chance de 1 em {nf(1/c25.p_do_que_aconteceu,0)}. O rótulo de “quarta da Coreia” vinha da liga nacional, não da força medida.',
-     f'O mesmo quinteto (Zeus, Oner, Faker, Gumayusi e Keria) esteve nos dois extremos: perdeu como favorito em 2022 ({nf(c22.surpresa_total_bits,1)} bits na campanha) e venceu como azarão em 2024.'])}
-<h2>7.6 O desempenho na temporada regular</h2>
-{fig(res_png('parte7_volcano_kda.png'), 'Figura 7.2 — Volcano plot: para cada titular da LCK, o eixo x é o KDA médio menos o dos demais jogadores da mesma posição (em desvios-padrão) e o eixo y é −log₁₀ do p-valor (Mann-Whitney). Acima da linha tracejada, a diferença sobrevive à correção de Bonferroni.')}
-{t74}
-{ul([f'Em 2022, ano em que era favorita, a T1 teve o melhor desempenho entre os anos analisados: efeito médio de {nf(v22.d_medio,2)} dp e {nf(v22.acima_bonferroni,0)} titulares acima da linha de Bonferroni (Oner e Keria).',
-     f'Em 2024 os titulares da T1 ficaram <b>acima</b> da média da posição, mas pouco ({nf(v24.d_medio,2)} dp; só {nf(v24.acima_bonferroni,0)} acima da linha), enquanto os cinco da Gen.G estavam todos acima da linha ({nf(g24.d_medio,2)} dp). A T1 não ficou abaixo da média: ficou abaixo da Gen.G, e é isso que a fazia azarão.',
-     'O KDA final é em boa parte consequência das vitórias (Parte 6), então o volcano descreve a temporada; não é uma medida independente de força.'])}
-{box('aprend','O que aprendemos',f'<p>A Teoria da Informação dá uma régua para a narrativa: a derrota de 2022 custou {nf(f22.surpresa_bits,1)} bits, a semifinal de 2024 contra a Gen.G valeu {nf(s24.surpresa_bits,1)} bits, e a campanha de 2024 inteira, {nf(c24.surpresa_total_bits,1)} bits (1 em {nf(1/c24.p_do_que_aconteceu,0)}). Com força medida só com o passado, 2024 foi o título improvável, e 2025, apesar da vaga de quarta colocada, foi o de um time forte.</p>')}
+<h2>7.3 O Elo acerta? Validação em bits</h2>
+<p>A surpresa só tem sentido se as chances forem calibradas: uma série que o modelo dá como 80% precisa ser vencida pelo
+favorito cerca de 80% das vezes. Por isso o Elo registra a chance de cada jogo <i>antes</i> de atualizar as notas, e as
+previsões são avaliadas como as da Parte 3.</p>
+{t71}
+{fig(res_png('parte7_validacao_elo.png'), f'Figura 7.1 — Esquerda: log-loss das {nf(va.md5,0)} séries de melhor de cinco de 2016 a 2021 para cada K e retenção (o círculo marca a escolha). Direita: chance prevista para o favorito contra a frequência com que ele venceu, em todas as md5 da base.')}
+{ul([f'<b>Escolha de K e da retenção.</b> A grade foi avaliada em 2016-2021, e 2022-2025, os anos da T1, ficaram para o teste. O critério é a log-loss das séries de melhor de cinco, a quantidade que a Parte 7 usa. Resultado: K = {nf(K7,0)} e retenção = {nf(R7,2)}.',
+     f'<b>Por que não o melhor jogo a jogo.</b> A log-loss por jogo prefere K maior (K = {nf(kj.K,0)} com retenção {nf(kj.retencao,2)}). Com notas tão sensíveis, porém, a chance da série sai confiante demais: inclinação da calibração ≈ 0,7 em vez de 1.',
+     f'<b>Quanto o Elo informa.</b> Em 2022-2025 o Elo carrega pelo menos {nf(vt.I_elo_V_min_bits,3)} bit por jogo sobre o vencedor ({pc(vt.I_elo_V_min_bits/vt.H_V_bits,0)} de H(V)). É mais do que o draft inteiro (Parte 4) e menos da metade do ouro aos 15 minutos (Parte 1).',
+     f'<b>Calibração.</b> No teste a inclinação é {nf(vt.calib_inclinacao,2)} ± {nf(vt.calib_inclinacao_ep,2)}: as chances são próximas das frequências, com leve excesso de confiança. A validação usa {nf(va.md5 + vt.md5,0)} séries, mas só {nf(va.md5_internacionais + vt.md5_internacionais,0)} são internacionais, justamente o tipo das séries da T1.'])}
+<h2>7.4 Favorito ou azarão?</h2>{t74}
+<p>Pelo Elo, a T1 era a {nf(rk_t1.loc[2022,'posicao'],0)}ª força entre os participantes em 2022, a {nf(rk_t1.loc[2023,'posicao'],0)}ª em 2023,
+a {nf(rk_t1.loc[2024,'posicao'],0)}ª em 2024 e a {nf(rk_t1.loc[2025,'posicao'],0)}ª em 2025. A Gen.G foi a mais forte nos quatro anos.</p>
+<h2>7.5 A surpresa de cada série</h2>{t72}
+{fig(res_png('parte7_surpresa_series.png'), 'Figura 7.2 — Surpresa de cada série eliminatória da T1 (barras) e a surpresa média esperada antes da série, H(P) (traços). Azul: a T1 venceu. Vermelho: perdeu.')}
+{ul([f'<b>2022, a favorita que perdeu.</b> Antes do Mundial a T1 tinha {pc(m22.p_serie_T1,0)} de chance contra a DRX numa final. Na véspera da final, {pc(f22.p_serie_T1,0)}. A derrota custou {nf(f22.surpresa_bits,2)} bits ({nf(m22.surpresa_bits,2)} bits pela força de antes do Mundial), contra {nf(f22.entropia_bits,2)} esperados.',
+     f'<b>2024, o azarão que venceu.</b> A semifinal contra a Gen.G é o resultado mais surpreendente de todos, em todas as configurações compatíveis: {pc(s24.p_serie_T1,0)} de chance antes da série ({pc(m24s.p_serie_T1,0)} antes do Mundial), {nf(s24.surpresa_bits,2)} bits ({nf(m24s.surpresa_bits,2)} pela força de antes do Mundial). A final contra a BLG era quase equilibrada ({pc(f24.p_serie_T1,0)}) e somou mais {nf(f24.surpresa_bits,2)} bits.',
+     f'<b>2023 teve uma zebra.</b> A semifinal contra a JD Gaming ({pc(sj23.p_serie_T1,0)}) valeu {nf(sj23.surpresa_bits,2)} bits. As quartas e a final foram vencidas como favorita, e a campanha inteira ficou abaixo da surpresa esperada.',
+     f'<b>2025, azarão só na classificação.</b> A T1 entrou como quarta da Coreia, mas pelo Elo era a {nf(rk_t1.loc[2025,"posicao"],0)}ª força e foi favorita em todas as séries (final contra a KT: {pc(f25.p_serie_T1,0)}).'])}
+<h2>7.6 A surpresa das campanhas</h2>{t73}
+{ul([f'<b>2024 foi a campanha mais improvável:</b> {nf(c24.surpresa_total_bits,1)} bits, uma chance de 1 em {nf(1/c24.p_do_que_aconteceu,0)}, contra {nf(c24.entropia_total_bits,1)} ± {nf(c24.dp_bits,1)} bits esperados. Se o mundo seguisse o Elo, só {pc(c24.p_valor_modelo,1)} das campanhas com essas séries seriam tão surpreendentes. Nas configurações compatíveis, {faixa7c(2024)} bits.',
+     f'<b>2022 vem em segundo</b> ({nf(c22.surpresa_total_bits,1)} bits), quase toda pela final. Em 2023 ({nf(c23.surpresa_total_bits,1)} bits) e 2025 ({nf(c25.surpresa_total_bits,1)} bits), a surpresa observada ficou abaixo da esperada: a T1 venceu sobretudo séries em que era favorita.',
+     f'<b>2025 foi o título menos surpreendente.</b> A T1 era favorita nas quatro séries, então vencer todas era o resultado mais provável (chance de 1 em {nf(1/c25.p_do_que_aconteceu,0)}). O rótulo de “quarta da Coreia” vinha da liga nacional, não da força medida.',
+     'O mesmo quinteto (Zeus, Oner, Faker, Gumayusi e Keria) esteve nos dois extremos: perdeu como favorito em 2022 e venceu como azarão em 2024.',
+     f'<b>Cuidado com a escolha do caso.</b> A T1 de 2024 entrou neste estudo justamente por ter sido uma campanha marcante. Um valor como 1 em {nf(1/c24.p_do_que_aconteceu,0)} descreve esse caso e não mostra que o modelo erra: entre dezenas de campeões e vices, algumas campanhas assim são esperadas.'])}
+<h2>7.7 O desempenho na temporada regular</h2>
+{fig(res_png('parte7_volcano_kda.png'), 'Figura 7.3 — Volcano plot: para cada titular da LCK, o eixo x é o KDA médio menos o dos demais jogadores da mesma posição (em desvios-padrão) e o eixo y é −log₁₀ do p-valor (Mann-Whitney). Acima da linha tracejada, a diferença sobrevive à correção de Bonferroni.')}
+{t75}
+{ul([f'Em 2022, ano em que chegou ao Mundial como a {nf(rk_t1.loc[2022,"posicao"],0)}ª força do Elo, a T1 teve o melhor desempenho entre os anos analisados: efeito médio de {nf(v22.d_medio,2)} dp e {nf(v22.acima_bonferroni,0)} titulares acima da linha de Bonferroni (Oner e Keria).',
+     f'Em 2024 os titulares da T1 ficaram <b>acima</b> da média da posição, mas pouco ({nf(v24.d_medio,2)} dp, só {nf(v24.acima_bonferroni,0)} acima da linha), enquanto os cinco da Gen.G estavam todos acima da linha ({nf(g24.d_medio,2)} dp). O retrato combina com o Elo, que punha a Gen.G bem à frente, mas não explica por que a T1 era azarão.',
+     'O KDA final é em boa parte consequência das vitórias (Parte 6), então o volcano descreve a temporada e não é uma medida independente de força.'])}
+{box('aprend','O que aprendemos',f'<p>A Teoria da Informação dá uma régua para a narrativa. A derrota de 2022 custou {nf(f22.surpresa_bits,1)} bits, a semifinal de 2024 contra a Gen.G valeu {nf(s24.surpresa_bits,1)} bits, e a campanha de 2024 inteira, {nf(c24.surpresa_total_bits,1)} bits (1 em {nf(1/c24.p_do_que_aconteceu,0)}). A régua só vale se as chances forem calibradas, e a mesma log-loss em bits que mede a surpresa também serve para escolher e validar o modelo. Com força medida só com o passado, 2024 foi o título improvável, e 2025, apesar da vaga de quarta colocada, foi o de um time forte.</p>')}
 <h3>Limitações específicas da Parte 7</h3>
-{ul(['<b>Elo é um modelo simples.</b> Não usa o draft nem o ouro, só resultados; a chance da série supõe jogos independentes, e K = 20 e a regressão de 25% ao ano são escolhas fixas. Com o Elo que recomeça todo ano (comparação no CSV), as conclusões sobre 2022, 2024 e 2025 se mantêm.',
-     '<b>Ligas diferentes.</b> A comparação entre regiões depende dos poucos jogos internacionais; séries contra times chineses são as mais incertas.',
+{ul(['<b>Elo é um modelo simples.</b> Não usa o draft nem o ouro, só resultados, e ignora o lado do mapa. A chance da série supõe jogos independentes. K e a retenção foram escolhidos em 2016-2021, e as surpresas mudam pouco nas configurações compatíveis (Tabelas 7.3 e 7.4). Com o Elo que recomeça todo ano (comparação no CSV), as conclusões sobre 2022, 2024 e 2025 se mantêm.',
+     '<b>Ligas diferentes.</b> A comparação entre regiões depende dos poucos jogos internacionais. Times dominantes de ligas menores ainda aparecem altos (PSG Talon em 2024, CTBC Flying Oyster em 2025), e séries contra times chineses são as mais incertas.',
+     '<b>Campanha com chances fixas.</b> O teste da Tabela 7.4 trata as chances das séries como fixas, mas na realidade o rival seguinte depende dos resultados anteriores.',
      '<b>Um time, quatro anos.</b> É um estudo de caso para ilustrar a medida, não uma estatística sobre azarões em geral.',
      '<b>Volcano plot</b> é descritivo: o KDA final reflete as vitórias, e os testes por jogador não são independentes.'])}
 </section>"""
@@ -903,7 +944,7 @@ def sintese():
         ["Menor erro possível no min 15?", f"≈ 25% na prática (46,8% de um palpite ingênuo); piso de Fano ≤ {pc(teto4)}. XP, CS e abates acrescentam &lt; 0,01 bit depois do ouro.", "Parte 3"],
         ["Os objetivos iniciais importam?", f"Isolados informam até ~0,10 bit (1ª torre), mas depois do ouro sobra ≈ 1 mbit ou menos, exceto o 1º dragão (≈ {nf(d5.loc['1º dragão','I_dado_ouro_corr_mbit'],0)} mbit).", "Parte 5"],
         ["Qual lane é mais decisiva?", f"Isolada: meio ≈ atirador ≈ selva. Dado as outras 4 lanes: atirador ({nf(s6('ouro').loc['bot','I_dado_outras'],3)} bit), meio, top; selva e suporte bem abaixo.", "Parte 6"],
-        ["Quão surpreendente foi a T1?", f"Final de 2022 perdida como favorita: {nf(s7(2022,'final').surpresa_bits,1)} bits. Campanha de 2024: {nf(CA7.loc[2024,'surpresa_total_bits'],1)} bits (1 em {nf(1/CA7.loc[2024,'p_do_que_aconteceu'],0)}).", "Parte 7"]],
+        ["Quão surpreendente foi a T1?", f"Final de 2022 perdida como favorita: {nf(s7(2022,'final').surpresa_bits,1)} bits. Semifinal de 2024 contra a Gen.G: {nf(s7(2024,'semi').surpresa_bits,1)} bits. Campanha de 2024: {nf(CA7.loc[2024,'surpresa_total_bits'],1)} bits (1 em {nf(1/CA7.loc[2024,'p_do_que_aconteceu'],0)}).", "Parte 7"]],
         "Tabela S.1 — As respostas, em uma tabela.")
     return f"""<section class="parte" id="sintese"><h1>Síntese e conclusões</h1>
 <p>Em uma frase: <b>o resultado de uma partida profissional é decidido por quem está na frente em ouro, e o ouro já resume quase
@@ -924,7 +965,7 @@ tudo o que os objetivos iniciais, o KDA e os campeões mostram.</b> O que sobra 
      '<b>Previsão.</b> No minuto 15 o erro mínimo prático é ~25%, com o ouro respondendo por quase tudo; o 1º dragão é o único complemento relevante.',
      '<b>Objetivos.</b> Depois do ouro, só o 1º dragão acrescenta algo mensurável entre os iniciais (≈ 12 mbit).',
      '<b>Lanes.</b> O atirador é a lane com maior informação própria; selva e suporte, a menor.',
-     '<b>T1.</b> Com a força medida só com o passado, a final de 2022 e a campanha de 2024 são as grandes surpresas; em 2025 a T1 era azarão na classificação, não na força.',
+     '<b>T1.</b> Com a força medida só com o passado, a final de 2022 e a campanha de 2024 são as grandes surpresas. Em 2025 a T1 era azarão na classificação, não na força.',
      '<b>Metodologia.</b> Correção de viés (permutação), cuidado com viés de seleção e com vazamento temporal são tão importantes quanto o cálculo da informação em si.'])}
 </section>"""
 

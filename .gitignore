@@ -25,3 +25,6 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Dados brutos do projeto final (Oracle's Elixir), baixados localmente
+projetos/02_projeto_final/Dataset_projeto_final/

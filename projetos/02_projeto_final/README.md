@@ -65,8 +65,10 @@ Saídas (figuras `.png` e tabelas `.csv`) vão para `resultados/`.
 7. **Placas de torre.** Em 2026 a coluna `turretplates` muda de escala (máximo 45 por time, contra 15 até 2025); a análise de
    placas usa só 2022-2025.
 8. **Parte 7.** "WLDs" no Oracle's Elixir inclui as seletivas regionais; o início do Mundial é o 1º jogo entre ligas
-   diferentes. O Elo é contínuo desde 2014, com regressão à média da liga na virada do ano; o Elo que recomeça todo ano
-   (usado na versão inicial) fica no CSV como comparação.
+   diferentes. O Elo é contínuo desde 2014, com regressão à média da liga na virada do ano. Entram os torneios
+   internacionais e as ligas de origem de todos os times que os disputaram (`parte7_ligas_elo.csv`). K e a retenção são
+   escolhidos pela log-loss das melhores de cinco de 2016-2021 e avaliados em 2022-2025 (`parte7_elo_ajuste.csv`,
+   `parte7_validacao_elo.csv`). O Elo que recomeça todo ano (usado na versão inicial) fica no CSV como comparação.
 
 ## Rodando no Spyder / Jupyter
 
