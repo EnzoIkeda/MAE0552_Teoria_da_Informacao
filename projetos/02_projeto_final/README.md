@@ -14,7 +14,19 @@ python relatorio/gerar_relatorio.py                          # relatório HTML +
 ```
 
 Todos os comandos partem desta pasta (`projetos/02_projeto_final/`). O `relatorio/gerar_relatorio.py` exige Python >= 3.12
-(usa barra invertida dentro de f-strings). Os dados brutos e o `cache/` não são versionados.
+(usa barra invertida dentro de f-strings). O `cache/` não é versionado.
+
+## Dados
+
+`Dataset_projeto_final/` traz os CSVs do Oracle's Elixir de 2014 a 2026 só com as 54 colunas que o projeto usa
+(`USECOLS` em `data.py`). Os originais têm 165 colunas e ~820 MB. A versão reduzida tem ~245 MB e gera a mesma tabela em
+`data.load_raw`. Para refazê-la a partir dos CSVs completos:
+
+```bash
+python reduzir_dados.py pasta/com/os/csvs/originais Dataset_projeto_final
+```
+
+Para rodar com os dados versionados: `python main.py --data Dataset_projeto_final --recarregar`.
 
 A 1ª execução lê os CSVs e guarda `cache/raw.pkl`. Se o cache for de uma versão antiga (sem as colunas das Partes 5 a 7),
 o `main.py` avisa: rode com `--recarregar`. A execução completa leva ~25 min (a Parte 2, com as meias-amostras, é a mais lenta).

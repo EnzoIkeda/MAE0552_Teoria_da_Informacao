@@ -67,3 +67,10 @@ Rodada com os CSVs do Oracle's Elixir de 2014 a 2026. Antes das mudanças, o có
 6. **Texto.** A soma das surpresas vem da regra da cadeia (não precisa de independência). Numa série isolada, surpresa
    acima de H(P) equivale a vitória do azarão. "Ano em que era favorita" (2022) e "é isso que a fazia azarão" (2024) foram
    corrigidos. A legenda das campanhas diz que a fase suíça fica fora, e há um item sobre o viés de escolher o caso.
+
+## Dados versionados (dezembro)
+
+* `Dataset_projeto_final/` passa a ser versionado, com os CSVs reduzidos às 54 colunas de `USECOLS` (~820 MB → ~245 MB).
+* `reduzir_dados.py` gera essa versão a partir dos CSVs originais. A cópia é feita como texto, sem converter valores.
+* Conferido que `data.load_raw` devolve a mesma tabela (1.237.584 linhas, 54 colunas, mesmos tipos e valores) com os
+  CSVs originais e com os reduzidos. Nenhum resultado muda.
