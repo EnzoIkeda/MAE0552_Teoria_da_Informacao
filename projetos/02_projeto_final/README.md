@@ -14,7 +14,19 @@ python relatorio/gerar_relatorio.py                          # relatório HTML +
 ```
 
 Todos os comandos partem desta pasta (`projetos/02_projeto_final/`). O `relatorio/gerar_relatorio.py` exige Python >= 3.12
-(usa barra invertida dentro de f-strings). Os dados brutos e o `cache/` não são versionados.
+(usa barra invertida dentro de f-strings). O `cache/` não é versionado.
+
+## Dados
+
+`Dataset_projeto_final/` traz os CSVs do Oracle's Elixir de 2014 a 2026 só com as 54 colunas que o projeto usa
+(`USECOLS` em `data.py`). Os originais têm 165 colunas e ~820 MB. A versão reduzida tem ~245 MB e gera a mesma tabela em
+`data.load_raw`. Para refazê-la a partir dos CSVs completos:
+
+```bash
+python reduzir_dados.py pasta/com/os/csvs/originais Dataset_projeto_final
+```
+
+Para rodar com os dados versionados: `python main.py --data Dataset_projeto_final --recarregar`.
 
 A 1ª execução lê os CSVs e guarda `cache/raw.pkl`. Se o cache for de uma versão antiga (sem as colunas das Partes 5 a 7),
 o `main.py` avisa: rode com `--recarregar`. A execução completa leva ~25 min (a Parte 2, com as meias-amostras, é a mais lenta).
@@ -65,8 +77,10 @@ Saídas (figuras `.png` e tabelas `.csv`) vão para `resultados/`.
 7. **Placas de torre.** Em 2026 a coluna `turretplates` muda de escala (máximo 45 por time, contra 15 até 2025); a análise de
    placas usa só 2022-2025.
 8. **Parte 7.** "WLDs" no Oracle's Elixir inclui as seletivas regionais; o início do Mundial é o 1º jogo entre ligas
-   diferentes. O Elo é contínuo desde 2014, com regressão à média da liga na virada do ano; o Elo que recomeça todo ano
-   (usado na versão inicial) fica no CSV como comparação.
+   diferentes. O Elo é contínuo desde 2014, com regressão à média da liga na virada do ano. Entram os torneios
+   internacionais e as ligas de origem de todos os times que os disputaram (`parte7_ligas_elo.csv`). K e a retenção são
+   escolhidos pela log-loss das melhores de cinco de 2016-2021 e avaliados em 2022-2025 (`parte7_elo_ajuste.csv`,
+   `parte7_validacao_elo.csv`). O Elo que recomeça todo ano (usado na versão inicial) fica no CSV como comparação.
 
 ## Rodando no Spyder / Jupyter
 
